@@ -113,10 +113,10 @@ def init_db():
         (os.environ.get("ADMIN_PIN", "1234"),),
     )
 
-    # Seed realistic demo data ONLY if customers table is completely empty
-    existing = cur.execute("SELECT COUNT(*) AS cnt FROM customers").fetchone()["cnt"]
-    if existing == 0:
-        seed_demo_data(conn)
+    # commented Seed realistic demo data ONLY if customers table is completely empty
+    # existing = cur.execute("SELECT COUNT(*) AS cnt FROM customers").fetchone()["cnt"]
+    # if existing == 0:
+    #     seed_demo_data(conn)
 
     conn.commit()
     conn.close()
