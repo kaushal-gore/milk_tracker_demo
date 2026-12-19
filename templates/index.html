@@ -1,1 +1,1125 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#059669" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Daily Milk Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { -webkit-tap-highlight-color: transparent; font-family: system-ui, -apple-system, sans-serif; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+
+  <!-- Toast Banner -->
+  <div id="toast" class="fixed top-3 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold text-white bg-slate-900 max-w-xs text-center"></div>
+
+  <div class="max-w-md mx-auto min-h-screen bg-slate-50 shadow-sm flex flex-col">
+
+    <!-- Top Header -->
+    <header class="bg-emerald-600 text-white px-4 py-3.5 flex items-center justify-between sticky top-0 z-30 shadow">
+      <div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-xl">🥛</span>
+          <h1 id="headerShopName" class="font-bold text-base tracking-tight">Daily Milk Tracker</h1>
+        </div>
+        <p id="headerSub" class="text-xs text-emerald-100 mt-0.5">Simple Daily Milk & Bill Card</p>
+      </div>
+      <button id="logoutBtn" onclick="logout()" class="hidden bg-emerald-700 hover:bg-emerald-800 active:scale-95 text-xs font-semibold px-3 py-1.5 rounded-lg">
+        Logout
+      </button>
+    </header>
+
+    <!-- ==================== LOGIN SCREEN ==================== -->
+    <main id="loginView" class="hidden flex-1 p-5 flex flex-col justify-center">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+        <div class="flex rounded-xl bg-slate-100 p-1 mb-5">
+          <button id="tabCustLogin" onclick="switchLoginMode('customer')" class="flex-1 py-2 text-sm font-bold rounded-lg bg-white shadow text-emerald-700">
+            Customer
+          </button>
+          <button id="tabVendorLogin" onclick="switchLoginMode('vendor')" class="flex-1 py-2 text-sm font-bold rounded-lg text-slate-500">
+            Shop Owner
+          </button>
+        </div>
+
+        <form onsubmit="handleLogin(event)" class="space-y-4">
+          <div id="phoneFieldWrap">
+            <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Mobile Number</label>
+            <input id="loginPhone" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number"
+              class="w-full px-3.5 py-3 rounded-xl border border-slate-300 text-base font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+
+          <div>
+            <label id="pinLabel" class="block text-xs font-bold text-slate-600 uppercase mb-1">4-Digit PIN</label>
+            <input id="loginPin" type="password" inputmode="numeric" maxlength="8" placeholder="••••"
+              class="w-full px-3.5 py-3 rounded-xl border border-slate-300 text-lg tracking-widest font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500" required />
+          </div>
+
+          <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold py-3.5 rounded-xl text-base shadow-sm">
+            Open Milk Card →
+          </button>
+        </form>
+
+        <!-- commneted Quick Demo Helper Box (Great for pitching to Vendors) -->
+        <!-- <div class="mt-5 pt-4 border-t border-dashed border-slate-200 text-xs text-slate-500 space-y-1">
+          <p class="font-bold text-slate-600">Quick Demo Logins:</p>
+          <p>• <button onclick="fillDemo('customer','9876543210','1111')" class="text-emerald-700 underline font-semibold">Rahul (1 Shift)</button>: 9876543210 / PIN 1111</p>
+          <p>• <button onclick="fillDemo('customer','9876543211','2222')" class="text-emerald-700 underline font-semibold">Priya (Morning+Evening)</button>: 9876543211 / PIN 2222</p>
+          <p>• <button onclick="fillDemo('vendor','','1234')" class="text-emerald-700 underline font-semibold">Shop Owner Admin</button>: PIN 1234</p>
+        </div> -->
+      </div>
+    </main>
+
+    <!-- ==================== VENDOR NAVIGATION ==================== -->
+    <nav id="vendorNav" class="hidden bg-white border-b border-slate-200 px-3 py-2 flex gap-1.5 sticky top-[60px] z-20">
+      <button onclick="switchVendorTab('today')" id="vTabToday" class="flex-1 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white">
+        🚚 Today's List
+      </button>
+      <button onclick="switchVendorTab('calendar')" id="vTabCalendar" class="flex-1 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600">
+        📅 Bills & Card
+      </button>
+      <button onclick="switchVendorTab('customers')" id="vTabCustomers" class="flex-1 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600">
+        👥 Customers
+      </button>
+    </nav>
+
+    <!-- ==================== VENDOR TODAY WORKFLOW ==================== -->
+    <section id="vendorTodayView" class="hidden p-4 space-y-4 flex-1">
+      <!-- Flagged Comments Alert -->
+      <div id="flaggedBanner" class="hidden bg-amber-50 border border-amber-300 rounded-2xl p-3 space-y-2">
+        <div class="text-xs font-bold text-amber-900 flex items-center gap-1">
+          <span>⚠️ Customer Notes Needing Attention</span>
+        </div>
+        <div id="flaggedList" class="space-y-1.5"></div>
+      </div>
+
+      <!-- Date & Shift Switcher -->
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 space-y-3">
+        <div class="flex items-center justify-between">
+          <button onclick="shiftVendorDate(-1)" class="px-3 py-1.5 rounded-lg bg-slate-100 font-bold text-sm">◀</button>
+          <input id="vendorRouteDate" type="date" onchange="loadVendorToday()" class="font-bold text-sm text-slate-800 bg-transparent text-center focus:outline-none" />
+          <button onclick="shiftVendorDate(1)" class="px-3 py-1.5 rounded-lg bg-slate-100 font-bold text-sm">▶</button>
+        </div>
+
+        <div class="flex rounded-xl bg-slate-100 p-1">
+          <button id="btnShiftMorning" onclick="setVendorShift('morning')" class="flex-1 py-2 rounded-lg text-xs font-bold bg-white shadow text-emerald-700">
+            ☀️ Morning Shift
+          </button>
+          <button id="btnShiftEvening" onclick="setVendorShift('evening')" class="flex-1 py-2 rounded-lg text-xs font-bold text-slate-600">
+            🌙 Evening Shift
+          </button>
+        </div>
+
+        <!-- Route Milk Load Summary -->
+        <div class="grid grid-cols-3 gap-2 text-center pt-1">
+          <div class="bg-emerald-50 rounded-xl p-2">
+            <div id="statLitersNeeded" class="text-base font-extrabold text-emerald-700">0 L</div>
+            <div class="text-[11px] text-emerald-800 font-medium">Liters to Load</div>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-2">
+            <div id="statDeliveredCount" class="text-base font-extrabold text-slate-800">0 / 0</div>
+            <div class="text-[11px] text-slate-500 font-medium">Delivered</div>
+          </div>
+          <div class="bg-rose-50 rounded-xl p-2">
+            <div id="statCancelledCount" class="text-base font-extrabold text-rose-600">0</div>
+            <div class="text-[11px] text-rose-700 font-medium">Cancelled</div>
+          </div>
+        </div>
+
+        <!-- 5-Second Bulk Button -->
+        <button onclick="bulkDeliverToday()" class="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold py-3.5 rounded-xl shadow text-sm flex items-center justify-center gap-2">
+          <span>✅ Mark All Active as Delivered</span>
+        </button>
+      </div>
+
+      <!-- Active Customers Today -->
+      <div>
+        <h2 class="text-xs font-bold uppercase text-slate-500 mb-2 px-1">Active Deliveries</h2>
+        <div id="todayActiveList" class="space-y-2"></div>
+      </div>
+
+      <!-- Cancelled Today -->
+      <div id="todayCancelledWrap" class="hidden">
+        <h2 class="text-xs font-bold uppercase text-rose-500 mb-2 px-1">Skipped / Cancelled Before Cutoff</h2>
+        <div id="todayCancelledList" class="space-y-2 opacity-80"></div>
+      </div>
+    </section>
+
+    <!-- ==================== CALENDAR & BILLING VIEW (SHARED) ==================== -->
+    <section id="calendarView" class="hidden p-4 space-y-4 flex-1">
+      <!-- Vendor Customer Selector -->
+      <div id="vendorCustPickerWrap" class="hidden bg-white p-3 rounded-2xl border border-slate-200 shadow-sm">
+        <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Viewing Customer Card</label>
+        <select id="vendorCustSelect" onchange="loadCalendar()" class="w-full font-bold text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5"></select>
+      </div>
+
+      <!-- Customer Plan Strip + Vacation Pause Button -->
+      <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between gap-2">
+        <div>
+          <div id="calCustTitle" class="font-bold text-sm text-slate-800">My Milk Plan</div>
+          <div id="calPlanSub" class="text-xs text-slate-500 mt-0.5"></div>
+        </div>
+        <button onclick="openVacationModal()" class="shrink-0 bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-xs px-3 py-2 rounded-xl">
+          🏖️ Vacation Pause
+        </button>
+      </div>
+
+      <!-- Calendar Card -->
+      <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <button onclick="changeMonth(-1)" class="px-3 py-1.5 rounded-xl bg-slate-100 font-bold text-sm">◀</button>
+          <div class="text-center">
+            <div id="calMonthLabel" class="font-extrabold text-base text-slate-800"></div>
+            <div id="frozenBadge" class="hidden text-[11px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full inline-block mt-0.5">
+              🔒 PAID & FROZEN
+            </div>
+          </div>
+          <button onclick="changeMonth(1)" class="px-3 py-1.5 rounded-xl bg-slate-100 font-bold text-sm">▶</button>
+        </div>
+
+        <!-- Legend -->
+        <div class="flex justify-between text-[11px] text-slate-500 pb-2.5 mb-2 border-b border-slate-100 px-1">
+          <span>✅ Delivered</span>
+          <span>⏳ Scheduled</span>
+          <span>❌ Cancelled</span>
+          <span>⚠️ Note/Issue</span>
+        </div>
+
+        <!-- Weekday Headers -->
+        <div class="cal-grid text-center text-[11px] font-bold text-slate-400 mb-1.5">
+          <div>MON</div><div>TUE</div><div>WED</div><div>THU</div><div>FRI</div><div>SAT</div><div>SUN</div>
+        </div>
+
+        <!-- Calendar Days Grid -->
+        <div id="calendarGrid" class="cal-grid"></div>
+      </div>
+
+      <!-- Monthly Bill Summary Card -->
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="font-extrabold text-sm text-slate-800">🧾 Monthly Bill Summary</h3>
+          <span id="billRateTag" class="text-xs font-semibold text-slate-500"></span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="bg-slate-50 p-3 rounded-xl">
+            <div class="text-xs text-slate-500">Total Liters Delivered</div>
+            <div id="sumLiters" class="text-lg font-extrabold text-slate-800">0 L</div>
+          </div>
+          <div class="bg-emerald-50 p-3 rounded-xl">
+            <div class="text-xs text-emerald-800 font-medium">Total Payable</div>
+            <div id="sumAmount" class="text-lg font-extrabold text-emerald-700">₹0</div>
+          </div>
+          <div class="bg-slate-50 p-2.5 rounded-xl flex justify-between items-center">
+            <span class="text-xs text-slate-500">Days Delivered</span>
+            <span id="sumDaysDel" class="font-bold text-sm text-slate-800">0</span>
+          </div>
+          <div class="bg-slate-50 p-2.5 rounded-xl flex justify-between items-center">
+            <span class="text-xs text-slate-500">Days Cancelled</span>
+            <span id="sumDaysCan" class="font-bold text-sm text-rose-600">0</span>
+          </div>
+        </div>
+
+        <!-- WhatsApp Share + Vendor Freeze Controls -->
+        <div class="pt-1 space-y-2">
+          <button onclick="shareWhatsAppBill('month')" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm">
+            <span>📲 Share Monthly Bill on WhatsApp</span>
+          </button>
+
+          <button id="btnFreezeMonth" onclick="toggleFreezeMonth()" class="hidden w-full border border-slate-300 text-slate-700 font-bold py-2.5 rounded-xl text-xs">
+            🔒 Mark Month Paid & Freeze Records
+          </button>
+        </div>
+      </div>
+
+      <!-- Custom Date-Range Calculator -->
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+        <h3 class="font-extrabold text-sm text-slate-800">🧮 Custom Date-Range Bill Calculator</h3>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] font-bold text-slate-500">Start Date</label>
+            <input id="rangeStart" type="date" class="w-full mt-0.5 px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-slate-500">End Date</label>
+            <input id="rangeEnd" type="date" class="w-full mt-0.5 px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+          </div>
+        </div>
+        <button onclick="calculateCustomRange()" class="w-full bg-slate-800 text-white font-bold py-2.5 rounded-xl text-xs">
+          Calculate Exact Range Bill
+        </button>
+
+        <div id="rangeResultBox" class="hidden bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+          <div class="flex justify-between text-xs">
+            <span class="text-slate-500">Delivered Days / Liters:</span>
+            <span id="rangeStats" class="font-bold text-slate-800"></span>
+          </div>
+          <div class="flex justify-between text-sm">
+            <span class="font-bold text-slate-700">Range Payable:</span>
+            <span id="rangeAmount" class="font-extrabold text-emerald-700"></span>
+          </div>
+          <button onclick="shareWhatsAppBill('range')" class="w-full bg-green-600 text-white font-bold py-2 rounded-lg text-xs">
+            📲 Share Range Bill on WhatsApp
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VENDOR CUSTOMERS & SHOP SETTINGS ==================== -->
+    <section id="vendorCustomersView" class="hidden p-4 space-y-4 flex-1">
+      <div class="flex justify-between items-center">
+        <h2 class="font-extrabold text-base text-slate-800">Customers</h2>
+        <button onclick="openCustomerModal()" class="bg-emerald-600 text-white font-bold text-xs px-3.5 py-2 rounded-xl shadow-sm">
+          + Add Customer
+        </button>
+      </div>
+
+      <div id="customersList" class="space-y-2.5"></div>
+
+      <!-- Shop Branding & Admin PIN -->
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3 mt-6">
+        <h3 class="font-extrabold text-sm text-slate-800">⚙️ Dairy Branding & Admin PIN</h3>
+        <div>
+          <label class="text-xs font-bold text-slate-500">Dairy / Shop Name (Shown on App & WhatsApp Bills)</label>
+          <input id="settingShopName" type="text" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold" />
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-500">Change Admin PIN (Leave blank to keep current)</label>
+          <input id="settingAdminPin" type="password" inputmode="numeric" placeholder="New 4+ digit PIN" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold" />
+        </div>
+        <button onclick="saveSettings()" class="w-full bg-slate-800 text-white font-bold py-2.5 rounded-xl text-xs">
+          Save Shop Settings
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== DATE CLICK DRAWER / MODAL ==================== -->
+  <div id="dateModal" class="fixed inset-0 bg-black/50 z-40 hidden items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl p-5 max-h-[90vh] overflow-y-auto space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 id="modalDateTitle" class="font-extrabold text-base text-slate-800"></h3>
+          <p id="modalCustomerSub" class="text-xs text-slate-500"></p>
+        </div>
+        <button onclick="closeDateModal()" class="w-8 h-8 rounded-full bg-slate-100 font-bold text-slate-600">✕</button>
+      </div>
+
+      <!-- Shift Selector Tabs (Shown only if customer has 2 shifts on this date) -->
+      <div id="modalShiftTabs" class="hidden flex rounded-xl bg-slate-100 p-1"></div>
+
+      <!-- Shift Content -->
+      <div id="modalShiftBody" class="space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- ==================== VACATION PAUSE MODAL ==================== -->
+  <div id="vacationModal" class="fixed inset-0 bg-black/50 z-40 hidden items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-5 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="font-extrabold text-base">🏖️ Vacation / Multi-Day Pause</h3>
+        <button onclick="closeVacationModal()" class="w-8 h-8 rounded-full bg-slate-100 font-bold">✕</button>
+      </div>
+      <p class="text-xs text-slate-500">All scheduled milk deliveries between these dates will be automatically cancelled.</p>
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label class="text-xs font-bold text-slate-600">From Date</label>
+          <input id="vacStart" type="date" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-600">To Date</label>
+          <input id="vacEnd" type="date" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+      </div>
+      <button onclick="submitVacation()" class="w-full bg-amber-500 hover:bg-amber-600 text-white font-bold py-3 rounded-xl text-sm">
+        Confirm Pause Deliveries
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== ADD / EDIT CUSTOMER MODAL ==================== -->
+  <div id="customerModal" class="fixed inset-0 bg-black/50 z-40 hidden items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl p-5 max-h-[92vh] overflow-y-auto space-y-3">
+      <div class="flex justify-between items-center border-b pb-2.5">
+        <h3 id="custModalTitle" class="font-extrabold text-base">Add Customer</h3>
+        <button onclick="closeCustomerModal()" class="w-8 h-8 rounded-full bg-slate-100 font-bold">✕</button>
+      </div>
+
+      <input type="hidden" id="cFormId" />
+      <div class="grid grid-cols-2 gap-2.5">
+        <div class="col-span-2">
+          <label class="text-xs font-bold text-slate-600">Customer Name / Flat No.</label>
+          <input id="cFormName" type="text" placeholder="e.g. Rajesh Verma (A-302)" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-600">10-Digit Mobile</label>
+          <input id="cFormPhone" type="tel" maxlength="10" placeholder="9876543210" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-600">4-Digit Login PIN</label>
+          <input id="cFormPin" type="text" inputmode="numeric" maxlength="4" placeholder="1111" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold" />
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-600">Rate per Liter (₹)</label>
+          <input id="cFormRate" type="number" step="0.5" value="64" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-600">Cutoff (Mins Before)</label>
+          <input id="cFormCutoff" type="number" value="30" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+        </div>
+      </div>
+
+      <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-3 grid grid-cols-2 gap-2.5">
+        <div>
+          <label class="text-xs font-bold text-amber-900">☀️ Morning Liters</label>
+          <input id="cFormMQty" type="number" step="0.25" value="1.0" class="w-full mt-1 px-3 py-2 rounded-lg border border-amber-300 text-sm bg-white" />
+        </div>
+        <div>
+          <label class="text-xs font-bold text-amber-900">Morning Time</label>
+          <input id="cFormMTime" type="time" value="07:00" class="w-full mt-1 px-3 py-2 rounded-lg border border-amber-300 text-sm bg-white" />
+        </div>
+      </div>
+
+      <div class="bg-indigo-50/70 border border-indigo-200 rounded-xl p-3 grid grid-cols-2 gap-2.5">
+        <div>
+          <label class="text-xs font-bold text-indigo-900">🌙 Evening Liters (0 = Off)</label>
+          <input id="cFormEQty" type="number" step="0.25" value="0" class="w-full mt-1 px-3 py-2 rounded-lg border border-indigo-300 text-sm bg-white" />
+        </div>
+        <div>
+          <label class="text-xs font-bold text-indigo-900">Evening Time</label>
+          <input id="cFormETime" type="time" value="18:00" class="w-full mt-1 px-3 py-2 rounded-lg border border-indigo-300 text-sm bg-white" />
+        </div>
+      </div>
+
+      <div>
+        <label class="text-xs font-bold text-slate-600">Start Billing From Date</label>
+        <input id="cFormStart" type="date" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+      </div>
+
+      <p class="text-[11px] text-slate-500">🛡️ Rate-Change Protection active: Updating Rate per Liter only affects future deliveries, never past delivered bills.</p>
+
+      <div class="flex gap-2 pt-1">
+        <button id="btnDeleteCustomer" onclick="deleteCustomer()" class="hidden px-4 py-3 rounded-xl bg-rose-100 text-rose-700 font-bold text-xs">
+          Delete
+        </button>
+        <button onclick="saveCustomer()" class="flex-1 bg-emerald-600 text-white font-bold py-3 rounded-xl text-sm">
+          Save Customer
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      role: null,
+      shopName: "Daily Milk Tracker",
+      today: "",
+      loginMode: "customer",
+      vendorTab: "today",
+      vendorShift: "morning",
+      customers: [],
+      currentMonth: "",
+      calendarData: null,
+      lastRangeSummary: null,
+      activeDayObj: null,
+      activeShiftIdx: 0
+    };
+
+    function showToast(msg, isError = false) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.className = `fixed top-3 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold text-white max-w-xs text-center ${isError ? "bg-rose-600" : "bg-slate-900"}`;
+      el.classList.remove("hidden");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add("hidden"), 2800);
+    }
+
+    async function api(url, options = {}) {
+      const res = await fetch(url, {
+        headers: { "Content-Type": "application/json" },
+        ...options
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Something went wrong");
+      return data;
+    }
+
+    async function initApp() {
+      const me = await api("/api/me");
+      state.role = me.role;
+      state.shopName = me.shop_name;
+      state.today = me.today;
+      state.currentMonth = me.today.slice(0, 7);
+
+      document.getElementById("headerShopName").textContent = state.shopName;
+      document.getElementById("settingShopName").value = state.shopName;
+      document.getElementById("vendorRouteDate").value = state.today;
+
+      if (!state.role) {
+        showOnly("loginView");
+        document.getElementById("logoutBtn").classList.add("hidden");
+        document.getElementById("vendorNav").classList.add("hidden");
+        document.getElementById("headerSub").textContent = "Customer & Shop Owner Login";
+      } else if (state.role === "customer") {
+        document.getElementById("logoutBtn").classList.remove("hidden");
+        document.getElementById("vendorNav").classList.add("hidden");
+        document.getElementById("vendorCustPickerWrap").classList.add("hidden");
+        document.getElementById("btnFreezeMonth").classList.add("hidden");
+        document.getElementById("headerSub").textContent = `Logged in: ${me.customer.name}`;
+        showOnly("calendarView");
+        await loadCalendar();
+      } else if (state.role === "vendor") {
+        document.getElementById("logoutBtn").classList.remove("hidden");
+        document.getElementById("vendorNav").classList.remove("hidden");
+        document.getElementById("vendorCustPickerWrap").classList.remove("hidden");
+        document.getElementById("btnFreezeMonth").classList.remove("hidden");
+        document.getElementById("headerSub").textContent = "Shop Owner Admin Mode";
+        await loadCustomersList();
+        switchVendorTab("today");
+      }
+    }
+
+    function showOnly(viewId) {
+      ["loginView", "vendorTodayView", "calendarView", "vendorCustomersView"].forEach(id => {
+        document.getElementById(id).classList.toggle("hidden", id !== viewId);
+      });
+    }
+
+    /* ---------------- LOGIN & LOGOUT ---------------- */
+    function switchLoginMode(mode) {
+      state.loginMode = mode;
+      const isCust = mode === "customer";
+      document.getElementById("phoneFieldWrap").classList.toggle("hidden", !isCust);
+      document.getElementById("pinLabel").textContent = isCust ? "4-Digit PIN" : "Shop Owner Admin PIN";
+      document.getElementById("tabCustLogin").className = `flex-1 py-2 text-sm font-bold rounded-lg ${isCust ? "bg-white shadow text-emerald-700" : "text-slate-500"}`;
+      document.getElementById("tabVendorLogin").className = `flex-1 py-2 text-sm font-bold rounded-lg ${!isCust ? "bg-white shadow text-emerald-700" : "text-slate-500"}`;
+    }
+
+    function fillDemo(mode, phone, pin) {
+      switchLoginMode(mode);
+      document.getElementById("loginPhone").value = phone;
+      document.getElementById("loginPin").value = pin;
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      try {
+        await api("/api/login", {
+          method: "POST",
+          body: JSON.stringify({
+            mode: state.loginMode,
+            phone: document.getElementById("loginPhone").value,
+            pin: document.getElementById("loginPin").value
+          })
+        });
+        document.getElementById("loginPin").value = "";
+        await initApp();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function logout() {
+      await api("/api/logout", { method: "POST" });
+      await initApp();
+    }
+
+    /* ---------------- VENDOR WORKFLOW ---------------- */
+    function switchVendorTab(tab) {
+      state.vendorTab = tab;
+      const map = { today: "vTabToday", calendar: "vTabCalendar", customers: "vTabCustomers" };
+      Object.entries(map).forEach(([k, btnId]) => {
+        document.getElementById(btnId).className = `flex-1 py-2 rounded-xl text-xs font-bold ${k === tab ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600"}`;
+      });
+
+      if (tab === "today") {
+        showOnly("vendorTodayView");
+        loadVendorToday();
+      } else if (tab === "calendar") {
+        showOnly("calendarView");
+        loadCalendar();
+      } else {
+        showOnly("vendorCustomersView");
+        loadCustomersList();
+      }
+    }
+
+    function shiftVendorDate(delta) {
+      const input = document.getElementById("vendorRouteDate");
+      const d = new Date(input.value + "T00:00:00");
+      d.setDate(d.getDate() + delta);
+      input.value = d.toISOString().slice(0, 10);
+      loadVendorToday();
+    }
+
+    function setVendorShift(shift) {
+      state.vendorShift = shift;
+      const isM = shift === "morning";
+      document.getElementById("btnShiftMorning").className = `flex-1 py-2 rounded-lg text-xs font-bold ${isM ? "bg-white shadow text-emerald-700" : "text-slate-600"}`;
+      document.getElementById("btnShiftEvening").className = `flex-1 py-2 rounded-lg text-xs font-bold ${!isM ? "bg-white shadow text-indigo-700" : "text-slate-600"}`;
+      loadVendorToday();
+    }
+
+    async function loadVendorToday() {
+      const d = document.getElementById("vendorRouteDate").value || state.today;
+      const data = await api(`/api/vendor/today?date=${d}&shift=${state.vendorShift}`);
+
+      document.getElementById("statLitersNeeded").textContent = `${data.stats.total_liters_needed} L`;
+      document.getElementById("statDeliveredCount").textContent = `${data.stats.delivered_customers} / ${data.stats.active_customers}`;
+      document.getElementById("statCancelledCount").textContent = data.stats.cancelled_customers;
+
+      // Flagged comments banner
+      const fWrap = document.getElementById("flaggedBanner");
+      const fList = document.getElementById("flaggedList");
+      if (data.flagged.length > 0) {
+        fWrap.classList.remove("hidden");
+        fList.innerHTML = data.flagged.map(f => `
+          <div onclick="jumpToCustomerDate(${f.customer_id}, '${f.delivery_date}')"
+            class="bg-white p-2.5 rounded-xl border border-amber-200 text-xs cursor-pointer flex justify-between items-center gap-2">
+            <div>
+              <span class="font-bold text-slate-800">${f.name}</span>
+              <span class="text-amber-700 font-semibold">(${f.delivery_date} • ${f.shift})</span>
+              <p class="text-slate-600 truncate max-w-[240px]">${f.comment.split("\n").slice(-1)[0]}</p>
+            </div>
+            <span class="text-emerald-700 font-bold shrink-0">View →</span>
+          </div>
+        `).join("");
+      } else {
+        fWrap.classList.add("hidden");
+      }
+
+      const activeEl = document.getElementById("todayActiveList");
+      if (data.active.length === 0) {
+        activeEl.innerHTML = `<div class="bg-white rounded-2xl p-5 text-center text-xs text-slate-500 border border-slate-200">No active customers scheduled for this shift.</div>`;
+      } else {
+        activeEl.innerHTML = data.active.map(item => {
+          const isDel = item.status === "delivered";
+          return `
+            <div class="bg-white rounded-2xl p-3.5 border ${isDel ? "border-emerald-300 bg-emerald-50/30" : "border-slate-200"} shadow-sm flex items-center justify-between gap-2">
+              <div onclick="jumpToCustomerDate(${item.customer_id}, '${d}')" class="cursor-pointer flex-1">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-bold text-sm text-slate-800">${item.name}</span>
+                  ${item.has_flag ? `<span>⚠️</span>` : ""}
+                </div>
+                <div class="text-xs text-slate-500 mt-0.5">
+                  <span class="font-bold text-slate-700">${item.quantity} L</span> • ₹${item.rate}/L • ${item.delivery_time}
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button onclick="quickToggleToday(${item.customer_id}, '${d}', '${isDel ? "schedule" : "deliver"}')"
+                  class="px-3.5 py-2 rounded-xl text-xs font-bold ${isDel ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-700"}">
+                  ${isDel ? "✅ Done" : "Mark ✅"}
+                </button>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      const canWrap = document.getElementById("todayCancelledWrap");
+      if (data.cancelled.length > 0) {
+        canWrap.classList.remove("hidden");
+        document.getElementById("todayCancelledList").innerHTML = data.cancelled.map(item => `
+          <div onclick="jumpToCustomerDate(${item.customer_id}, '${d}')" class="bg-white rounded-xl p-3 border border-rose-200 flex justify-between items-center text-xs cursor-pointer">
+            <span class="font-semibold text-slate-700">${item.name}</span>
+            <span class="text-rose-600 font-bold">❌ Cancelled</span>
+          </div>
+        `).join("");
+      } else {
+        canWrap.classList.add("hidden");
+      }
+    }
+
+    async function bulkDeliverToday() {
+      const d = document.getElementById("vendorRouteDate").value || state.today;
+      try {
+        const res = await api("/api/vendor/bulk-deliver", {
+          method: "POST",
+          body: JSON.stringify({ date: d, shift: state.vendorShift })
+        });
+        showToast(`Marked ${res.updated} deliveries as Delivered!`);
+        loadVendorToday();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function quickToggleToday(cid, dateStr, action) {
+      try {
+        await api("/api/delivery/update", {
+          method: "POST",
+          body: JSON.stringify({ customer_id: cid, date: dateStr, shift: state.vendorShift, action })
+        });
+        loadVendorToday();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function jumpToCustomerDate(cid, dateStr) {
+      state.currentMonth = dateStr.slice(0, 7);
+      document.getElementById("vendorCustSelect").value = cid;
+      switchVendorTab("calendar");
+      await loadCalendar();
+      const dayObj = state.calendarData.days.find(x => x.date === dateStr);
+      if (dayObj && dayObj.shifts.length > 0) openDateModal(dayObj.day);
+    }
+
+    /* ---------------- CALENDAR & BILLING ---------------- */
+    function changeMonth(delta) {
+      const [y, m] = state.currentMonth.split("-").map(Number);
+      const dt = new Date(y, m - 1 + delta, 1);
+      state.currentMonth = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`;
+      loadCalendar();
+    }
+
+    async function loadCalendar() {
+      let url = `/api/calendar?month=${state.currentMonth}`;
+      if (state.role === "vendor") {
+        const sel = document.getElementById("vendorCustSelect");
+        if (!sel.value && state.customers.length > 0) sel.value = state.customers[0].id;
+        if (!sel.value) return;
+        url += `&customer_id=${sel.value}`;
+      }
+
+      const data = await api(url);
+      state.calendarData = data;
+      const c = data.customer;
+
+      // Title & Plan details
+      document.getElementById("calCustTitle").textContent = c.name;
+      const parts = [];
+      if (c.morning_qty > 0) parts.push(`☀️ ${c.morning_qty}L (${c.morning_time})`);
+      if (c.evening_qty > 0) parts.push(`🌙 ${c.evening_qty}L (${c.evening_time})`);
+      document.getElementById("calPlanSub").textContent = `${parts.join(" + ")} • ₹${c.rate_per_liter}/L`;
+
+      const [yr, mo] = data.month.split("-").map(Number);
+      const monthName = new Date(yr, mo - 1, 1).toLocaleString("en-IN", { month: "long", year: "numeric" });
+      document.getElementById("calMonthLabel").textContent = monthName;
+      document.getElementById("frozenBadge").classList.toggle("hidden", !data.is_frozen);
+
+      if (state.role === "vendor") {
+        const fBtn = document.getElementById("btnFreezeMonth");
+        fBtn.textContent = data.is_frozen ? "🔓 Unfreeze Month (Allow Edits)" : "🔒 Mark Month Paid & Freeze Records";
+        fBtn.className = `w-full font-bold py-2.5 rounded-xl text-xs ${data.is_frozen ? "bg-amber-100 text-amber-900" : "bg-slate-100 border border-slate-300 text-slate-700"}`;
+      }
+
+      // Render Calendar Grid
+      const grid = document.getElementById("calendarGrid");
+      let cells = "";
+      for (let i = 0; i < data.first_weekday; i++) {
+        cells += `<div></div>`;
+      }
+      data.days.forEach(d => {
+        const isToday = d.date === state.today;
+        const clickable = d.shifts.length > 0;
+        cells += `
+          <button ${clickable ? `onclick="openDateModal(${d.day})"` : "disabled"}
+            class="aspect-square rounded-xl border p-1 flex flex-col items-center justify-between transition
+            ${isToday ? "border-emerald-600 ring-2 ring-emerald-200 bg-emerald-50/40" : "border-slate-200 bg-slate-50/60"}
+            ${!clickable ? "opacity-35" : "hover:bg-white active:scale-95"}">
+            <span class="text-[11px] font-bold text-slate-600">${d.day}</span>
+            <span class="text-base leading-none">${d.icon || "·"}</span>
+            <span class="text-[10px] font-semibold text-slate-500">${d.day_liters > 0 ? d.day_liters + "L" : ""}</span>
+          </button>
+        `;
+      });
+      grid.innerHTML = cells;
+
+      // Summary Card
+      document.getElementById("billRateTag").textContent = `Current Rate: ₹${c.rate_per_liter}/L`;
+      document.getElementById("sumLiters").textContent = `${data.summary.total_liters} L`;
+      document.getElementById("sumAmount").textContent = `₹${data.summary.total_amount}`;
+      document.getElementById("sumDaysDel").textContent = data.summary.days_delivered;
+      document.getElementById("sumDaysCan").textContent = data.summary.days_cancelled;
+
+      // Default Custom Range inputs to current month
+      document.getElementById("rangeStart").value = data.summary.start_date;
+      document.getElementById("rangeEnd").value = data.summary.end_date;
+      document.getElementById("rangeResultBox").classList.add("hidden");
+    }
+
+    /* ---------------- DATE MODAL / DRAWER ---------------- */
+    function openDateModal(dayNum) {
+      const dayObj = state.calendarData.days.find(d => d.day === dayNum);
+      if (!dayObj || dayObj.shifts.length === 0) return;
+      state.activeDayObj = dayObj;
+      state.activeShiftIdx = 0;
+
+      const dtLabel = new Date(dayObj.date + "T00:00:00").toLocaleDateString("en-IN", {
+        weekday: "short", day: "numeric", month: "short", year: "numeric"
+      });
+      document.getElementById("modalDateTitle").textContent = dtLabel;
+      document.getElementById("modalCustomerSub").textContent = state.calendarData.customer.name;
+
+      renderModalShift();
+      const modal = document.getElementById("dateModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeDateModal() {
+      const modal = document.getElementById("dateModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function selectModalShift(idx) {
+      state.activeShiftIdx = idx;
+      renderModalShift();
+    }
+
+    function renderModalShift() {
+      const dayObj = state.activeDayObj;
+      const isFrozen = state.calendarData.is_frozen;
+      const tabsEl = document.getElementById("modalShiftTabs");
+
+      if (dayObj.shifts.length > 1) {
+        tabsEl.classList.remove("hidden");
+        tabsEl.innerHTML = dayObj.shifts.map((s, idx) => `
+          <button onclick="selectModalShift(${idx})"
+            class="flex-1 py-2 rounded-lg text-xs font-bold ${idx === state.activeShiftIdx ? "bg-white shadow text-emerald-700" : "text-slate-600"}">
+            ${s.shift === "morning" ? "☀️ Morning" : "🌙 Evening"} (${s.quantity}L)
+          </button>
+        `).join("");
+      } else {
+        tabsEl.classList.add("hidden");
+      }
+
+      const s = dayObj.shifts[state.activeShiftIdx];
+      const badgeMap = {
+        delivered: `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">✅ Delivered</span>`,
+        scheduled: `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">⏳ Scheduled</span>`,
+        cancelled: `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-700">❌ Cancelled</span>`
+      };
+
+      const canCustEdit = !isFrozen && !s.cutoff_passed && s.status !== "delivered";
+      const canEditQty = state.role === "vendor" ? !isFrozen : canCustEdit;
+
+      let actionButtons = "";
+      if (isFrozen) {
+        actionButtons = `<div class="bg-slate-100 text-slate-600 text-xs font-bold p-3 rounded-xl text-center">🔒 Month is Paid & Frozen. Records are locked.</div>`;
+      } else if (state.role === "customer") {
+        if (s.status === "delivered") {
+          actionButtons = `<div class="bg-emerald-50 text-emerald-800 text-xs font-semibold p-3 rounded-xl text-center">Milk delivered (${s.quantity} L • ₹${(s.quantity * s.rate).toFixed(2)})</div>`;
+        } else if (s.cutoff_passed) {
+          actionButtons = `
+            <button disabled class="w-full bg-slate-200 text-slate-500 font-bold py-3 rounded-xl text-xs cursor-not-allowed">
+              🚫 Cutoff time passed (${s.cutoff_minutes} mins prior to ${s.delivery_time})
+            </button>`;
+        } else if (s.status === "cancelled") {
+          actionButtons = `
+            <button onclick="updateShiftAction('schedule')" class="w-full bg-emerald-600 text-white font-bold py-3 rounded-xl text-sm">
+              🔄 Restore Delivery
+            </button>`;
+        } else {
+          actionButtons = `
+            <button onclick="updateShiftAction('cancel')" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold py-3 rounded-xl text-sm">
+              ❌ Cancel Milk for This Shift
+            </button>`;
+        }
+      } else {
+        // Vendor Controls
+        actionButtons = `
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="updateShiftAction('deliver')" class="py-2.5 rounded-xl text-xs font-bold ${s.status === "delivered" ? "bg-emerald-600 text-white" : "bg-emerald-50 text-emerald-800 border border-emerald-200"}">✅ Delivered</button>
+            <button onclick="updateShiftAction('schedule')" class="py-2.5 rounded-xl text-xs font-bold ${s.status === "scheduled" ? "bg-amber-500 text-white" : "bg-amber-50 text-amber-900 border border-amber-200"}">⏳ Scheduled</button>
+            <button onclick="updateShiftAction('cancel')" class="py-2.5 rounded-xl text-xs font-bold ${s.status === "cancelled" ? "bg-rose-600 text-white" : "bg-rose-50 text-rose-800 border border-rose-200"}">❌ Cancelled</button>
+          </div>
+        `;
+      }
+
+      document.getElementById("modalShiftBody").innerHTML = `
+        <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 flex items-center justify-between">
+          <div>
+            <div class="text-xs text-slate-500 font-semibold">${s.shift === "morning" ? "☀️ Morning Slot" : "🌙 Evening Slot"} • ${s.delivery_time}</div>
+            <div class="text-base font-extrabold text-slate-800 mt-0.5">${s.quantity} L × ₹${s.rate} = ₹${(s.quantity * s.rate).toFixed(2)}</div>
+          </div>
+          ${badgeMap[s.status]}
+        </div>
+
+        <!-- Extra Milk / Quantity Override -->
+        <div class="bg-white p-3 rounded-2xl border border-slate-200 flex items-center justify-between">
+          <div>
+            <div class="text-xs font-bold text-slate-700">Quantity (Extra / Less Milk)</div>
+            <div class="text-[11px] text-slate-400">Default: ${s.default_qty} L</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button ${!canEditQty ? "disabled" : ""} onclick="adjustShiftQty(-0.25)" class="w-8 h-8 rounded-lg bg-slate-100 font-extrabold text-base disabled:opacity-40">−</button>
+            <span class="font-extrabold text-sm w-12 text-center">${s.quantity} L</span>
+            <button ${!canEditQty ? "disabled" : ""} onclick="adjustShiftQty(0.25)" class="w-8 h-8 rounded-lg bg-slate-100 font-extrabold text-base disabled:opacity-40">+</button>
+          </div>
+        </div>
+
+        ${actionButtons}
+
+        <!-- Comments / Notes Box -->
+        <div class="space-y-2 pt-1 border-t border-slate-100">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold text-slate-600">💬 Notes / Dispute / Gate Instruction</label>
+            ${state.role === "vendor" && s.has_flag ? `<button onclick="updateShiftAction('resolve_flag')" class="text-[11px] font-bold text-emerald-700 underline">✓ Clear ⚠️ Flag</button>` : ""}
+          </div>
+          ${s.comment ? `<pre class="whitespace-pre-wrap text-xs bg-amber-50 border border-amber-200 text-slate-700 p-2.5 rounded-xl font-sans">${s.comment}</pre>` : ""}
+          ${!isFrozen ? `
+            <div class="flex gap-2">
+              <input id="modalCommentInput" type="text" placeholder="e.g. Left at gate / Extra 500ml taken"
+                class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+              <button onclick="submitShiftComment()" class="bg-slate-800 text-white font-bold px-3.5 py-2 rounded-xl text-xs">
+                Add
+              </button>
+            </div>
+          ` : ""}
+        </div>
+      `;
+    }
+
+    async function updateShiftAction(action, extra = {}) {
+      const dayObj = state.activeDayObj;
+      const s = dayObj.shifts[state.activeShiftIdx];
+      try {
+        await api("/api/delivery/update", {
+          method: "POST",
+          body: JSON.stringify({
+            customer_id: state.calendarData.customer.id,
+            date: dayObj.date,
+            shift: s.shift,
+            action,
+            ...extra
+          })
+        });
+        await loadCalendar();
+        const refreshed = state.calendarData.days.find(d => d.date === dayObj.date);
+        state.activeDayObj = refreshed;
+        renderModalShift();
+        showToast("Updated!");
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    function adjustShiftQty(delta) {
+      const s = state.activeDayObj.shifts[state.activeShiftIdx];
+      const next = Math.round((s.quantity + delta) * 100) / 100;
+      if (next < 0.25) return showToast("Use Cancel button for 0 L", true);
+      updateShiftAction("quantity", { quantity: next });
+    }
+
+    function submitShiftComment() {
+      const val = document.getElementById("modalCommentInput").value.trim();
+      if (!val) return;
+      updateShiftAction("comment", { comment: val });
+    }
+
+    /* ---------------- VACATION PAUSE ---------------- */
+    function openVacationModal() {
+      if (state.calendarData.is_frozen) return showToast("This month is frozen", true);
+      const tomorrow = new Date(state.today + "T00:00:00");
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      const tStr = tomorrow.toISOString().slice(0, 10);
+      document.getElementById("vacStart").value = tStr;
+      document.getElementById("vacEnd").value = tStr;
+      const m = document.getElementById("vacationModal");
+      m.classList.remove("hidden");
+      m.classList.add("flex");
+    }
+
+    function closeVacationModal() {
+      const m = document.getElementById("vacationModal");
+      m.classList.add("hidden");
+      m.classList.remove("flex");
+    }
+
+    async function submitVacation() {
+      try {
+        const res = await api("/api/vacation", {
+          method: "POST",
+          body: JSON.stringify({
+            customer_id: state.calendarData.customer.id,
+            start_date: document.getElementById("vacStart").value,
+            end_date: document.getElementById("vacEnd").value
+          })
+        });
+        closeVacationModal();
+        showToast(res.message);
+        loadCalendar();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    /* ---------------- BILLING, FREEZE & WHATSAPP SHARE ---------------- */
+    async function calculateCustomRange() {
+      const s = document.getElementById("rangeStart").value;
+      const e = document.getElementById("rangeEnd").value;
+      try {
+        const res = await api(`/api/billing/range?customer_id=${state.calendarData.customer.id}&start_date=${s}&end_date=${e}`);
+        state.lastRangeSummary = res;
+        document.getElementById("rangeStats").textContent = `${res.days_delivered} Days • ${res.total_liters} L (${res.days_cancelled} Cancelled)`;
+        document.getElementById("rangeAmount").textContent = `₹${res.total_amount}`;
+        document.getElementById("rangeResultBox").classList.remove("hidden");
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function toggleFreezeMonth() {
+      const isFrozen = state.calendarData.is_frozen;
+      try {
+        await api("/api/month/freeze", {
+          method: "POST",
+          body: JSON.stringify({
+            customer_id: state.calendarData.customer.id,
+            month: state.calendarData.month,
+            freeze: !isFrozen,
+            amount_paid: state.calendarData.summary.total_amount
+          })
+        });
+        showToast(!isFrozen ? "Month marked PAID & Frozen!" : "Month Unfrozen");
+        loadCalendar();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    function shareWhatsAppBill(mode) {
+      const c = state.calendarData.customer;
+      const sum = mode === "range" && state.lastRangeSummary ? state.lastRangeSummary : state.calendarData.summary;
+      const statusLine = state.calendarData.is_frozen && mode === "month" ? "✅ PAID" : "⏳ Payment Due";
+
+      const text =
+        `🥛 *${state.shopName} - Milk Bill*\n` +
+        `👤 Customer: *${c.name}*\n` +
+        `📅 Period: ${sum.start_date} to ${sum.end_date}\n` +
+        `------------------------\n` +
+        `✅ Days Delivered: ${sum.days_delivered}\n` +
+        `❌ Days Cancelled: ${sum.days_cancelled}\n` +
+        `🥛 Total Milk: *${sum.total_liters} Liters*\n` +
+        `💰 *Total Amount: ₹${sum.total_amount}*\n` +
+        `📌 Status: ${statusLine}\n` +
+        `------------------------\n` +
+        `Thank you!`;
+
+      const digits = (c.phone || "").replace(/\D/g, "");
+      const waPhone = digits.length === 10 ? `91${digits}` : digits;
+      const url = state.role === "vendor" && waPhone
+        ? `https://wa.me/${waPhone}?text=${encodeURIComponent(text)}`
+        : `https://wa.me/?text=${encodeURIComponent(text)}`;
+      window.open(url, "_blank");
+    }
+
+    /* ---------------- VENDOR CUSTOMER MANAGEMENT ---------------- */
+    async function loadCustomersList() {
+      const list = await api("/api/customers");
+      state.customers = list;
+
+      const sel = document.getElementById("vendorCustSelect");
+      const prev = sel.value;
+      sel.innerHTML = list.map(c => `<option value="${c.id}">${c.name} (${c.phone})</option>`).join("");
+      if (prev && list.some(c => String(c.id) === String(prev))) sel.value = prev;
+
+      const wrap = document.getElementById("customersList");
+      wrap.innerHTML = list.map(c => `
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <div class="font-bold text-sm text-slate-800">${c.name}</div>
+            <div class="text-xs text-slate-500">📱 ${c.phone} • PIN: <span class="font-bold text-slate-700">${c.pin}</span></div>
+            <div class="text-xs text-emerald-700 font-semibold mt-0.5">
+              ${c.morning_qty > 0 ? `☀️ ${c.morning_qty}L` : ""} ${c.evening_qty > 0 ? `• 🌙 ${c.evening_qty}L` : ""} @ ₹${c.rate_per_liter}/L
+            </div>
+          </div>
+          <div class="flex gap-1.5">
+            <button onclick="jumpToCustomerDate(${c.id}, '${state.today}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 font-bold text-xs">Card</button>
+            <button onclick="openCustomerModal(${c.id})" class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 font-bold text-xs">Edit</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function openCustomerModal(cid = null) {
+      const c = cid ? state.customers.find(x => x.id === cid) : null;
+      document.getElementById("custModalTitle").textContent = c ? "Edit Customer" : "Add New Customer";
+      document.getElementById("cFormId").value = c ? c.id : "";
+      document.getElementById("cFormName").value = c ? c.name : "";
+      document.getElementById("cFormPhone").value = c ? c.phone : "";
+      document.getElementById("cFormPin").value = c ? c.pin : "";
+      document.getElementById("cFormRate").value = c ? c.rate_per_liter : 64;
+      document.getElementById("cFormCutoff").value = c ? c.cutoff_minutes : 30;
+      document.getElementById("cFormMQty").value = c ? c.morning_qty : 1.0;
+      document.getElementById("cFormMTime").value = c ? c.morning_time : "07:00";
+      document.getElementById("cFormEQty").value = c ? c.evening_qty : 0;
+      document.getElementById("cFormETime").value = c ? c.evening_time : "18:00";
+      document.getElementById("cFormStart").value = c ? c.start_date : state.today;
+      document.getElementById("btnDeleteCustomer").classList.toggle("hidden", !c);
+
+      const m = document.getElementById("customerModal");
+      m.classList.remove("hidden");
+      m.classList.add("flex");
+    }
+
+    function closeCustomerModal() {
+      const m = document.getElementById("customerModal");
+      m.classList.add("hidden");
+      m.classList.remove("flex");
+    }
+
+    async function saveCustomer() {
+      try {
+        await api("/api/customers", {
+          method: "POST",
+          body: JSON.stringify({
+            id: document.getElementById("cFormId").value || null,
+            name: document.getElementById("cFormName").value,
+            phone: document.getElementById("cFormPhone").value,
+            pin: document.getElementById("cFormPin").value,
+            rate_per_liter: document.getElementById("cFormRate").value,
+            cutoff_minutes: document.getElementById("cFormCutoff").value,
+            morning_qty: document.getElementById("cFormMQty").value,
+            morning_time: document.getElementById("cFormMTime").value,
+            evening_qty: document.getElementById("cFormEQty").value,
+            evening_time: document.getElementById("cFormETime").value,
+            start_date: document.getElementById("cFormStart").value
+          })
+        });
+        closeCustomerModal();
+        showToast("Customer saved!");
+        await loadCustomersList();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function deleteCustomer() {
+      const cid = document.getElementById("cFormId").value;
+      if (!cid || !confirm("Delete this customer and all their delivery records?")) return;
+      await api(`/api/customers/${cid}`, { method: "DELETE" });
+      closeCustomerModal();
+      showToast("Customer removed");
+      await loadCustomersList();
+    }
+
+    async function saveSettings() {
+      try {
+        await api("/api/settings", {
+          method: "POST",
+          body: JSON.stringify({
+            shop_name: document.getElementById("settingShopName").value,
+            admin_pin: document.getElementById("settingAdminPin").value
+          })
+        });
+        document.getElementById("settingAdminPin").value = "";
+        showToast("Shop settings updated!");
+        await initApp();
+        switchVendorTab("customers");
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
